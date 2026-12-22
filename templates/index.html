@@ -1,135 +1,100 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Housing Price Prediction</title>
-
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #101827;
-            color: white;
-            text-align: center;
-            padding: 30px;
-        }
-
-        .container {
-            background: #1e293b;
-            padding: 25px;
-            border-radius: 15px;
-            max-width: 450px;
-            margin: auto;
-        }
-
-        input {
-            width: 90%;
-            padding: 12px;
-            margin: 8px;
-            border-radius: 6px;
-            border: none;
-        }
-
-        button {
-            background: #2563eb;
-            color: white;
-            padding: 14px 25px;
-            border: none;
-            border-radius: 7px;
-            cursor: pointer;
-        }
-
-        #result {
-            margin-top: 20px;
-            font-size: 20px;
-            color: #4ade80;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Housing Price Prediction</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#e8f6ff;--cyan:#3ef2ff;--violet:#9d6bff;--panel:rgba(20,28,70,.65)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font-family:'Chakra Petch',sans-serif;background:radial-gradient(circle at 20% 0,#2b1a63,#070a1f 60%);padding:24px}
+h1{text-align:center;font-weight:600;text-shadow:0 0 18px var(--cyan)}
+main{max-width:920px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+section{background:var(--panel);border:1px solid #3ef2ff55;border-radius:4px 28px;padding:20px;box-shadow:0 0 30px #3ef2ff22}
+svg{width:100%;max-height:360px;cursor:crosshair}
+label{display:block;margin:10px 0;font-size:14px}
+output{float:right;color:var(--cyan)}
+input[type=range]{width:100%;accent-color:var(--cyan)}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--violet);border-radius:3px 12px;padding:8px 12px;cursor:pointer}
+button:hover,button:focus-visible{box-shadow:0 0 14px var(--violet)}
+#go{width:100%;margin-top:12px;padding:14px;border:0;color:#050816;font-weight:600;background:linear-gradient(90deg,var(--cyan),var(--violet))}
+#result{text-align:center;font-size:36px;min-height:48px;margin-top:14px;color:var(--cyan);text-shadow:0 0 16px var(--cyan)}
+.ping{animation:ping 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ping{from{transform:scale(1);opacity:1}to{transform:scale(4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ping{animation:none}}
+</style>
 </head>
-
 <body>
-
-<div class="container">
-
-    <h1>Housing Price Prediction</h1>
-
-    <p>Enter your housing details</p>
-
-    <form id="houseForm">
-
-        <input type="number" step="any"
-        name="MedInc" placeholder="Median Income" required>
-
-        <input type="number" step="any"
-        name="HouseAge" placeholder="House Age" required>
-
-        <input type="number" step="any"
-        name="AveRooms" placeholder="Average Rooms" required>
-
-        <input type="number" step="any"
-        name="AveBedrms" placeholder="Average Bedrooms" required>
-
-        <input type="number" step="any"
-        name="Population" placeholder="Population" required>
-
-        <input type="number" step="any"
-        name="AveOccup" placeholder="Average Occupancy" required>
-
-        <input type="number" step="any"
-        name="Latitude" placeholder="Latitude" required>
-
-        <input type="number" step="any"
-        name="Longitude" placeholder="Longitude" required>
-
-        <button type="submit">Predict Price</button>
-
-    </form>
-
-    <div id="result"></div>
-
-</div>
-
+<h1>California house price predictor</h1>
+<main>
+<section>
+  <p>Tap the map to choose a location, or pick a city.</p>
+  <svg id="map" viewBox="0 0 110 100" role="img" aria-label="Map of California">
+    <polygon fill="#3ef2ff14" stroke="#3ef2ff" stroke-width=".7"/>
+    <circle class="ping" r="2" fill="none" stroke="#3ef2ff" stroke-width=".4"/>
+    <circle id="dot" r="2" fill="#fff"/>
+  </svg>
+  <div id="cities"></div>
+  <p id="where"></p>
+</section>
+<section>
+  <form id="houseForm">
+    <div id="sliders"></div>
+    <button id="go" type="submit">Predict price</button>
+  </form>
+  <div id="result" aria-live="polite"></div>
+</section>
+</main>
 <script>
-    document.getElementById("houseForm")
-    .addEventListener("submit", async function(event) {
-
-        event.preventDefault();
-
-        const formData = new FormData(this);
-        const data = Object.fromEntries(formData.entries());
-
-        for (const key in data) {
-            data[key] = Number(data[key]);
-        }
-
-        const result = document.getElementById("result");
-
-        result.innerText = "Calculating...";
-
-        try {
-            const response = await fetch("/predict", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(data)
-            });
-
-            if (!response.ok) {
-                throw new Error("Prediction failed");
-            }
-
-            const output = await response.json();
-
-            result.innerText =
-                "Estimated Price: $" +
-                output.predicted_price_usd.toLocaleString(
-                    "en-US"
-                );
-
-        } catch (error) {
-            result.innerText = "Something went wrong!";
-        }
+const $=id=>document.getElementById(id);
+let lat=37.77,lon=-122.42;
+const X=o=>(o+125)*9, Y=a=>(42.5-a)*10;
+const edge=[[42,-124.2],[42,-120],[39,-120],[35,-114.6],[32.7,-114.7],[32.5,-117.1],[34,-118.5],[34.5,-120.5],[36.6,-121.9],[37.8,-122.5],[40.4,-124.4]];
+document.querySelector('polygon').setAttribute('points',edge.map(p=>X(p[1])+','+Y(p[0])).join(' '));
+function place(a,o){
+  lat=a;lon=o;
+  for(const c of [$('dot'),document.querySelector('.ping')]){c.setAttribute('cx',X(o));c.setAttribute('cy',Y(a));}
+  $('where').textContent='Latitude '+a.toFixed(2)+', longitude '+o.toFixed(2);
+}
+$('map').addEventListener('click',e=>{
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('map').getScreenCTM().inverse());
+  place(42.5-p.y/10,p.x/9-125);
+});
+for(const [name,a,o] of [['San Francisco',37.77,-122.42],['Los Angeles',34.05,-118.24],['San Diego',32.72,-117.16],['Sacramento',38.58,-121.49],['Fresno',36.74,-119.79]]){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=name;b.onclick=()=>place(a,o);
+  $('cities').append(b,' ');
+}
+for(const [key,text,min,max,step,val] of [
+  ['MedInc','Median income (×$10,000)',0.5,15,0.1,4],
+  ['HouseAge','House age (years)',1,52,1,25],
+  ['AveRooms','Average rooms',1,10,0.1,5],
+  ['AveBedrms','Average bedrooms',0.5,3,0.1,1],
+  ['Population','Block population',50,6000,10,1200],
+  ['AveOccup','People per household',1,6,0.1,3]]){
+  $('sliders').insertAdjacentHTML('beforeend',`<label>${text}<output>${val}</output><input type="range" name="${key}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`);
+}
+$('sliders').addEventListener('input',e=>e.target.previousElementSibling.value=e.target.value);
+$('houseForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const data=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,Number(v)]));
+  data.Latitude=lat;data.Longitude=lon;
+  const out=$('result');
+  out.textContent='Scanning…';
+  try{
+    const r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    if(!r.ok)throw new Error();
+    const price=(await r.json()).predicted_price_usd;
+    const start=performance.now();
+    requestAnimationFrame(function tick(t){
+      const k=Math.max(0,Math.min((t-start)/900,1));
+      out.textContent='$'+Math.round(price*k).toLocaleString('en-US');
+      if(k<1)requestAnimationFrame(tick);
     });
+  }catch{out.textContent='Prediction failed. Try again.';}
+});
+place(lat,lon);
 </script>
-
 </body>
 </html>
